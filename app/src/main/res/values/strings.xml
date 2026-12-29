@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">DeepSeek Memory</string>
+    <string name="accessibility_description">Сохраняет доступный на экране текст из выбранного приложения.</string>
+</resources>
