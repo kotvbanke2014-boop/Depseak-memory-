@@ -25,8 +25,8 @@ object MemoryStore {
         }
 
         if (fresh.isEmpty()) return
-        val updated = (old + if (old.isBlank()) "" else "\n\n" +
-            fresh.joinToString("\n\n")).takeLast(MAX_CHARS)
+        val prefix = if (old.isBlank()) "" else old + "\n\n"
+        val updated = (prefix + fresh.joinToString("\n\n")).takeLast(MAX_CHARS)
         prefs.edit().putString(KEY, updated).apply()
     }
 
