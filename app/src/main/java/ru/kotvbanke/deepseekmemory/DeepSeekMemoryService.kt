@@ -8,12 +8,20 @@ class DeepSeekMemoryService : AccessibilityService() {
     private var lastSnapshot = ""
     private var lastCaptureAt = 0L
 
+    private val interfaceLabels = setOf(
+        "deepseek", "new chat", "search", "search chats", "history",
+        "settings", "share", "copy", "edit", "delete", "regenerate",
+        "stop generating", "send", "voice", "attach", "more",
+        "назад", "новый чат", "поиск", "история", "настройки",
+        "поделиться", "копировать", "изменить", "удалить",
+        "повторить", "отправить", "голос", "ещё", "еще"
+    )
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         val pkg = event.packageName?.toString() ?: return
         if (!pkg.contains("deepseek", ignoreCase = true)) return
 
-        // Ignore noisy selection/focus events. Capture after content or window changes.
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
             event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED &&
@@ -25,7 +33,6 @@ class DeepSeekMemoryService : AccessibilityService() {
         if (snapshot.isBlank() || snapshot == lastSnapshot) return
 
         val now = System.currentTimeMillis()
-        // Avoid processing a burst of identical UI updates.
         if (now - lastCaptureAt < 700 && snapshot.length < lastSnapshot.length) return
 
         lastSnapshot = snapshot
@@ -34,16 +41,28 @@ class DeepSeekMemoryService : AccessibilityService() {
     }
 
     private fun collect(node: AccessibilityNodeInfo?, out: MutableSet<String>, depth: Int) {
-        if (node == null || depth > 24 || out.size > 500) return
-        val value = node.text?.toString()?.trim()
-        if (!value.isNullOrBlank() && value.length > 1) out.add(value)
+        if (node == null || depth > 24 || out.size > 300) return
 
-        val description = node.contentDescription?.toString()?.trim()
-        if (!description.isNullOrBlank() && description.length > 1) out.add(description)
+        // Buttons and other interactive controls often expose their labels as text.
+        // Do not save those labels as if they were chat messages.
+        if (!node.isClickable && !node.isFocusable && node.isVisibleToUser) {
+            val value = node.text?.toString()?.trim()?.replace(Regex("\\s+"), " ")
+            if (isLikelyMessage(value)) out.add(value!!)
+        }
 
         for (i in 0 until node.childCount) {
             collect(node.getChild(i), out, depth + 1)
         }
+    }
+
+    private fun isLikelyMessage(value: String?): Boolean {
+        if (value.isNullOrBlank()) return false
+        if (value.length < 2 || value.length > 12000) return false
+        val normalized = value.lowercase().trim()
+        if (normalized in interfaceLabels) return false
+        if (normalized.matches(Regex("[0-9:.,/%+\\- ]+"))) return false
+        if (normalized.startsWith("http://") || normalized.startsWith("https://")) return false
+        return true
     }
 
     override fun onInterrupt() = Unit
