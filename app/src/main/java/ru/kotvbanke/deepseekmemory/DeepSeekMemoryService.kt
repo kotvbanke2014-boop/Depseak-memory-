@@ -41,14 +41,12 @@ class DeepSeekMemoryService : AccessibilityService() {
     }
 
     private fun collect(node: AccessibilityNodeInfo?, out: MutableSet<String>, depth: Int) {
-        if (node == null || depth > 24 || out.size > 300) return
+        if (node == null || depth > 24 || out.size > 500 || !node.isVisibleToUser) return
 
-        // Buttons and other interactive controls often expose their labels as text.
-        // Do not save those labels as if they were chat messages.
-        if (!node.isClickable && !node.isFocusable && node.isVisibleToUser) {
-            val value = node.text?.toString()?.trim()?.replace(Regex("\\s+"), " ")
-            if (isLikelyMessage(value)) out.add(value!!)
-        }
+        // Keep text from focusable message containers too. Only remove known
+        // short interface labels; filtering focusable nodes hid real messages.
+        val value = node.text?.toString()?.trim()?.replace(Regex("\\s+"), " ")
+        if (isLikelyMessage(value)) out.add(value!!)
 
         for (i in 0 until node.childCount) {
             collect(node.getChild(i), out, depth + 1)
